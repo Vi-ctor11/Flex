@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Afya Detect - Disease Surveillance System</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css"/>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+        }
+
+        header {
+            background: linear-gradient(135deg, #00695c 0%, #004d40 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        header h2 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 600;
+        }
+
+        header p {
+            margin: 5px 0 0 0;
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        #map {
+            height: 600px;
+            width: 100%;
+        }
+
+        .controls {
+            background: white;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        select {
+            padding: 12px 20px;
+            width: 280px;
+            margin: 0;
+            border: 2px solid #00695c;
+            border-radius: 8px;
+            font-size: 16px;
+            background-color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        select:hover {
+            border-color: #004d40;
+            box-shadow: 0 2px 8px rgba(0,105,92,0.2);
+        }
+
+        .dashboard {
+            background: linear-gradient(135deg, #e0f2f1 0%, #b2dfdb 100%);
+            padding: 30px;
+            text-align: center;
+        }
+
+        .stats-container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            width: 220px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+            border-left: 5px solid #00695c;
+        }
+
+        .stat-box:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-box h4 {
+            margin: 0 0 10px 0;
+            color: #00695c;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-box p {
+            margin: 0;
+            font-size: 32px;
+            font-weight: bold;
+            color: #263238;
+        }
+
+        .legend {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            line-height: 1.8;
+            font-size: 13px;
+        }
+
+        .legend i {
+            width: 18px;
+            height: 18px;
+            float: left;
+            margin-right: 8px;
+            opacity: 0.8;
+            border-radius: 50%;
+        }
+
+        .info-panel {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            z-index: 1000;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            max-width: 300px;
+            display: none;
+        }
+
+        .info-panel.active {
+            display: block;
+        }
+
+        .severity-high { background-color: #d32f2f; }
+        .severity-medium { background-color: #f57c00; }
+        .severity-low { background-color: #fbc02d; }
+        .severity-minimal { background-color: #388e3c; }
+
+        .pulse-ring {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+
+        .marker-pin {
+            width: 40px;
+            height: 40px;
+            border-radius: 50% 50% 50% 0;
+            background: #d32f2f;
+            position: absolute;
+            transform: rotate(-45deg);
+            left: 50%;
+            top: 50%;
+            margin: -20px 0 0 -20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        }
+
+        .marker-pin::after {
+            content: '';
+            width: 24px;
+            height: 24px;
+            margin: 8px 0 0 8px;
+            background: white;
+            position: absolute;
+            border-radius: 50%;
+        }
+
+        .marker-label {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            z-index: 1000;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>🌍 Afya Detect</h2>
+    <p>Kenya Disease Surveillance & Mapping System</p>
+</header>
+
+<div style="position: relative;">
+    <div id="map"></div>
+    
+    <!-- Info Panel for detailed area information -->
+    <div id="infoPanel" class="info-panel">
+        <h3 style="margin-top: 0; color: #00695c;">Area Details</h3>
+        <div id="areaInfo"></div>
+    </div>
+</div>
+
+<div class="controls">
+    <div>
+        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #00695c;">Select Disease</label>
+        <select id="diseaseSelect" onchange="filterDisease()">
+            <option value="">-- All Diseases --</option>
+            <option value="Malaria">Malaria</option>
+            <option value="Cholera">Cholera</option>
+            <option value="TB">Tuberculosis</option>
+            <option value="Dengue">Dengue</option>
+            <option value="Typhoid">Typhoid</option>
+            <option value="Chikungunya">Chikungunya</option>
+        </select>
+    </div>
+    
+    <div>
+        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #00695c;">View Mode</label>
+        <select id="viewMode" onchange="changeViewMode()">
+            <option value="markers">Pinpoint Markers</option>
+            <option value="heatmap">Heatmap Intensity</option>
+            <option value="clusters">Cluster View</option>
+            <option value="circles">Radius Circles</option>
+        </select>
+    </div>
+
+    <div>
+        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #00695c;">Severity Filter</label>
+        <select id="severityFilter" onchange="filterDisease()">
+            <option value="all">All Levels</option>
+            <option value="high">High (>1000 cases)</option>
+            <option value="medium">Medium (500-1000)</option>
+            <option value="low">Low (<500)</option>
+        </select>
+    </div>
+</div>
+
+<div class="dashboard">
+    <div class="stats-container">
+        <div class="stat-box">
+            <h4>Total Cases</h4>
+            <p id="totalCases">0</p>
+        </div>
+
+        <div class="stat-box">
+            <h4>Most Affected County</h4>
+            <p id="topCounty" style="font-size: 18px;">-</p>
+        </div>
+
+        <div class="stat-box">
+            <h4>Active Outbreaks</h4>
+            <p id="activeOutbreaks">0</p>
+        </div>
+
+        <div class="stat-box">
+            <h4>Affected Regions</h4>
+            <p id="affectedRegions">0</p>
+        </div>
+
+        <div class="stat-box">
+            <h4>Case Fatality Rate</h4>
+            <p id="cfr">0%</p>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.4.0/leaflet-heat.js"></script>
+
+<script>
+    // Initialize map centered on Kenya
+    var map = L.map('map').setView([-0.0236, 37.9062], 6);
+
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Enhanced disease data with more locations and details
+    const diseaseData = [
+        // Malaria Data
+        { county: "Kisumu", disease: "Malaria", cases: 3400, lat: -0.0917, lng: 34.7680, severity: "high", deaths: 45, facilities: 12 },
+        { county: "Busia", disease: "Malaria", cases: 2800, lat: 0.4601, lng: 34.1115, severity: "high", deaths: 32, facilities: 8 },
+        { county: "Siaya", disease: "Malaria", cases: 2100, lat: 0.0617, lng: 34.2881, severity: "high", deaths: 28, facilities: 6 },
+        { county: "Homa Bay", disease: "Malaria", cases: 1950, lat: -0.5273, lng: 34.4571, severity: "medium", deaths: 22, facilities: 5 },
+        { county: "Migori", disease: "Malaria", cases: 1680, lat: -1.0634, lng: 34.4731, severity: "medium", deaths: 18, facilities: 4 },
+        
+        // Cholera Data
+        { county: "Turkana", disease: "Cholera", cases: 540, lat: 3.1167, lng: 35.6000, severity: "medium", deaths: 23, facilities: 3 },
+        { county: "Mandera", disease: "Cholera", cases: 420, lat: 3.9373, lng: 41.8569, severity: "medium", deaths: 19, facilities: 2 },
+        { county: "Wajir", disease: "Cholera", cases: 380, lat: 1.7500, lng: 40.0667, severity: "medium", deaths: 15, facilities: 2 },
+        { county: "Garissa", disease: "Cholera", cases: 290, lat: -0.4532, lng: 39.6461, severity: "low", deaths: 8, facilities: 3 },
+        
+        // TB Data
+        { county: "Nairobi", disease: "TB", cases: 3200, lat: -1.2921, lng: 36.8219, severity: "high", deaths: 180, facilities: 45 },
+        { county: "Kajiado", disease: "TB", cases: 890, lat: -1.8426, lng: 36.6870, severity: "medium", deaths: 45, facilities: 8 },
+        { county: "Kiambu", disease: "TB", cases: 760, lat: -1.1748, lng: 36.8304, severity: "medium", deaths: 38, facilities: 12 },
+        { county: "Machakos", disease: "TB", cases: 650, lat: -1.5177, lng: 37.2634, severity: "medium", deaths: 32, facilities: 6 },
+        
+        // Dengue Data
+        { county: "Mombasa", disease: "Dengue", cases: 760, lat: -4.0435, lng: 39.6682, severity: "medium", deaths: 12, facilities: 15 },
+        { county: "Kwale", disease: "Dengue", cases: 340, lat: -4.1816, lng: 39.4606, severity: "low", deaths: 5, facilities: 4 },
+        { county: "Kilifi", disease: "Dengue", cases: 280, lat: -3.5107, lng: 39.9093, severity: "low", deaths: 4, facilities: 5 },
+        { county: "Lamu", disease: "Dengue", cases: 120, lat: -2.2717, lng: 40.9020, severity: "low", deaths: 2, facilities: 2 },
+        
+        // Typhoid Data
+        { county: "Nakuru", disease: "Typhoid", cases: 450, lat: -0.3031, lng: 36.0800, severity: "medium", deaths: 8, facilities: 10 },
+        { county: "Uasin Gishu", disease: "Typhoid", cases: 320, lat: 0.5143, lng: 35.2698, severity: "low", deaths: 5, facilities: 6 },
+        
+        // Chikungunya Data
+        { county: "Lamu", disease: "Chikungunya", cases: 180, lat: -2.2717, lng: 40.9020, severity: "low", deaths: 0, facilities: 2 },
+        { county: "Mombasa", disease: "Chikungunya", cases: 95, lat: -4.0435, lng: 39.6682, severity: "low", deaths: 0, facilities: 15 }
+    ];
+
+    let markers = [];
+    let heatLayer = null;
+    let markerClusterGroup = null;
+    let circleLayers = [];
+
+    // Color scheme for different diseases
+    const diseaseColors = {
+        "Malaria": "#d32f2f",
+        "Cholera": "#1976d2",
+        "TB": "#7b1fa2",
+        "Dengue": "#f57c00",
+        "Typhoid": "#388e3c",
+        "Chikungunya": "#5d4037"
+    };
+
+    // Get color based on severity
+    function getSeverityColor(severity) {
+        const colors = {
+            "high": "#d32f2f",
+            "medium": "#f57c00",
+            "low": "#fbc02d",
+            "minimal": "#388e3c"
+        };
+        return colors[severity] || "#757575";
+    }
+
+    // Create custom pinpoint icon
+    function createPinpointIcon(disease, cases) {
+        const color = diseaseColors[disease] || "#d32f2f";
+        const size = Math.min(50, Math.max(20, cases / 100));
+        
+        return L.divIcon({
+            className: 'custom-pin',
+            html: `
+                <div style="
+                    width: ${size}px;
+                    height: ${size}px;
+                    background: ${color};
+                    border: 3px solid white;
+                    border-radius: 50%;
+                    box-shadow: 0 0 10px ${color}80;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: white;
+                    font-weight: bold;
+                    font-size: ${size/3}px;
+                ">${cases > 999 ? '1k+' : cases}</div>
+                <div style="
+                    position: absolute;
+                    bottom: -5px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    width: 0;
+                    height: 0;
+                    border-left: 8px solid transparent;
+                    border-right: 8px solid transparent;
+                    border-top: 12px solid ${color};
+                "></div>
+            `,
+            iconSize: [size, size + 12],
+            iconAnchor: [size/2, size + 12]
+        });
+    }
+
+    // Add ripple effect for high severity areas
+    function addRippleEffect(lat, lng, color) {
+        const ripple = L.circle([lat, lng], {
+            radius: 5000,
+            color: color,
+            fillColor: color,
+            fillOpacity: 0.1,
+            weight: 2,
+            className: 'pulse-ring'
+        }).addTo(map);
+        
+        setTimeout(() => {
+            map.removeLayer(ripple);
+        }, 2000);
+        
+        return ripple;
+    }
+
+    // Main filter function
+    function filterDisease() {
+        const selectedDisease = document.getElementById("diseaseSelect").value;
+        const severityFilter = document.getElementById("severityFilter").value;
+        const viewMode = document.getElementById("viewMode").value;
+        
+        clearLayers();
+        
+        let filteredData = diseaseData;
+        
+        // Filter by disease
+        if (selectedDisease) {
+            filteredData = filteredData.filter(d => d.disease === selectedDisease);
+        }
+        
+        // Filter by severity
+        if (severityFilter !== "all") {
+            filteredData = filteredData.filter(d => d.severity === severityFilter);
+        }
+        
+        // Update statistics
+        updateStatistics(filteredData);
+        
+        // Render based on view mode
+        switch(viewMode) {
+            case "heatmap":
+                renderHeatmap(filteredData);
+                break;
+            case "clusters":
+                renderClusters(filteredData);
+                break;
+            case "circles":
+                renderCircles(filteredData);
+                break;
+            default:
+                renderMarkers(filteredData);
+        }
+        
+        // Fit bounds to show all markers
+        if (filteredData.length > 0) {
+            const group = new L.featureGroup(markers);
+            map.fitBounds(group.getBounds().pad(0.1));
+        }
+    }
+
+    function clearLayers() {
+        markers.forEach(marker => map.removeLayer(marker));
+        markers = [];
+        
+        if (heatLayer) {
+            map.removeLayer(heatLayer);
+            heatLayer = null;
+        }
+        
+        if (markerClusterGroup) {
+            map.removeLayer(markerClusterGroup);
+            markerClusterGroup = null;
+        }
+        
+        circleLayers.forEach(layer => map.removeLayer(layer));
+        circleLayers = [];
+    }
+
+    function renderMarkers(data) {
+        data.forEach(item => {
+            // Create pinpoint marker
+            const marker = L.marker([item.lat, item.lng], {
+                icon: createPinpointIcon(item.disease, item.cases)
+            }).addTo(map);
+            
+            // Add popup with detailed info
+            const popupContent = `
+                <div style="min-width: 200px;">
+                    <h3 style="margin: 0 0 10px 0; color: ${diseaseColors[item.disease]}; border-bottom: 2px solid #eee; padding-bottom: 5px;">
+                        ${item.county} County
+                    </h3>
+                    <p style="margin: 5px 0;"><strong>Disease:</strong> ${item.disease}</p>
+                    <p style="margin: 5px 0;"><strong>Cases:</strong> <span style="color: #d32f2f; font-weight: bold;">${item.cases.toLocaleString()}</span></p>
+                    <p style="margin: 5px 0;"><strong>Deaths:</strong> ${item.deaths}</p>
+                    <p style="margin: 5px 0;"><strong>CFR:</strong> ${((item.deaths/item.cases)*100).toFixed(1)}%</p>
+                    <p style="margin: 5px 0;"><strong>Health Facilities:</strong> ${item.facilities}</p>
+                    <p style="margin: 5px 0;"><strong>Severity:</strong> <span style="text-transform: uppercase; color: ${getSeverityColor(item.severity)}; font-weight: bold;">${item.severity}</span></p>
+                    <button onclick="showAreaDetails('${item.county}', '${item.disease}')" 
+                            style="margin-top: 10px; padding: 5px 15px; background: #00695c; color: white; border: none; border-radius: 4px; cursor: pointer; width: 100%;">
+                        View Details
+                    </button>
+                </div>
+            `;
+            
+            marker.bindPopup(popupContent);
+            
+            // Add hover effect
+            marker.on('mouseover', function() {
+                this.openPopup();
+                addRippleEffect(item.lat, item.lng, diseaseColors[item.disease]);
+            });
+            
+            markers.push(marker);
+        });
+    }
+
+    function renderHeatmap(data) {
+        const heatData = data.map(item => [item.lat, item.lng, item.cases / 100]);
+        heatLayer = L.heatLayer(heatData, {
+            radius: 25,
+            blur: 15,
+            maxZoom: 10,
+            max: 50,
+            gradient: {0.4: 'blue', 0.65: 'lime', 0.8: 'yellow', 1: 'red'}
+        }).addTo(map);
+    }
+
+    function renderClusters(data) {
+        markerClusterGroup = L.markerClusterGroup({
+            chunkedLoading: true,
+            spiderfyOnMaxZoom: true,
+            showCoverageOnHover: true,
+            zoomToBoundsOnClick: true
+        });
+        
+        data.forEach(item => {
+            const marker = L.marker([item.lat, item.lng], {
+                icon: createPinpointIcon(item.disease, item.cases)
+            });
+            
+            marker.bindPopup(`
+                <strong>${item.county}</strong><br>
+                ${item.disease}: ${item.cases} cases
+            `);
+            
+            markerClusterGroup.addLayer(marker);
+        });
+        
+        map.addLayer(markerClusterGroup);
+        markers = markerClusterGroup.getLayers();
+    }
+
+    function renderCircles(data) {
+        data.forEach(item => {
+            const radius = Math.sqrt(item.cases) * 100; // Scale radius by cases
+            const color = diseaseColors[item.disease];
+            
+            const circle = L.circle([item.lat, item.lng], {
+                color: color,
+                fillColor: color,
+                fillOpacity: 0.4,
+                radius: radius,
+                weight: 2
+            }).addTo(map);
+            
+            circle.bindPopup(`
+                <strong>${item.county}</strong><br>
+                ${item.disease}: ${item.cases} cases<br>
+                Radius: ${radius.toFixed(0)}m
+            `);
+            
+            circleLayers.push(circle);
+            markers.push(circle);
+        });
+    }
+
+    function updateStatistics(data) {
+        const totalCases = data.reduce((sum, item) => sum + item.cases, 0);
+        const totalDeaths = data.reduce((sum, item) => sum + item.deaths, 0);
+        const cfr = totalCases > 0 ? ((totalDeaths / totalCases) * 100).toFixed(1) : 0;
+        
+        // Find most affected county
+        let topCounty = "-";
+        let maxCases = 0;
+        const countySet = new Set();
+        
+        data.forEach(item => {
+            if (item.cases > maxCases) {
+                maxCases = item.cases;
+                topCounty = item.county;
+            }
+            countySet.add(item.county);
+        });
+        
+        // Count active outbreaks (high severity)
+        const activeOutbreaks = data.filter(item => item.severity === "high").length;
+        
+        document.getElementById("totalCases").innerText = totalCases.toLocaleString();
+        document.getElementById("topCounty").innerText = topCounty;
+        document.getElementById("activeOutbreaks").innerText = activeOutbreaks;
+        document.getElementById("affectedRegions").innerText = countySet.size;
+        document.getElementById("cfr").innerText = cfr + "%";
+    }
+
+    function changeViewMode() {
+        filterDisease();
+    }
+
+    function showAreaDetails(county, disease) {
+        const panel = document.getElementById("infoPanel");
+        const info = document.getElementById("areaInfo");
+        
+        const item = diseaseData.find(d => d.county === county && d.disease === disease);
+        
+        if (item) {
+            info.innerHTML = `
+                <p><strong>County:</strong> ${item.county}</p>
+                <p><strong>Disease:</strong> ${item.disease}</p>
+                <p><strong>Total Cases:</strong> ${item.cases}</p>
+                <p><strong>Deaths:</strong> ${item.deaths}</p>
+                <p><strong>Case Fatality Rate:</strong> ${((item.deaths/item.cases)*100).toFixed(1)}%</p>
+                <p><strong>Health Facilities:</strong> ${item.facilities}</p>
+                <p><strong>Coordinates:</strong> ${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}</p>
+                <hr style="margin: 15px 0; border: none; border-top: 1px solid #ddd;">
+                <p style="font-size: 12px; color: #666;">
+                    <strong>Recommended Actions:</strong><br>
+                    ${getRecommendations(item.disease, item.severity)}
+                </p>
+            `;
+            panel.classList.add("active");
+        }
+    }
+
+    function getRecommendations(disease, severity) {
+        const recs = {
+            "Malaria": "Deploy insecticide-treated nets, indoor residual spraying, and rapid diagnostic tests.",
+            "Cholera": "Ensure clean water access, promote handwashing, and establish oral rehydration points.",
+            "TB": "Intensify case finding, ensure treatment adherence, and improve ventilation in crowded areas.",
+            "Dengue": "Eliminate mosquito breeding sites, use larvicides, and community awareness campaigns.",
+            "Typhoid": "Improve sanitation, safe water provision, and vaccination campaigns.",
+            "Chikungunya": "Vector control measures and community education on protection."
+        };
+        
+        let baseRec = recs[disease] || "Monitor situation and provide supportive care.";
+        
+        if (severity === "high") {
+            baseRec += " <strong style='color: #d32f2f;'>IMMEDIATE RESPONSE REQUIRED.</strong>";
+        }
+        
+        return baseRec;
+    }
+
+    // Add legend to map
+    const legend = L.control({position: 'bottomleft'});
+    legend.onAdd = function(map) {
+        const div = L.DomUtil.create('div', 'legend');
+        div.innerHTML = '<h4 style="margin: 0 0 10px 0;">Disease Types</h4>';
+        
+        for (let disease in diseaseColors) {
+            div.innerHTML += `
+                <div style="margin-bottom: 5px;">
+                    <i style="background: ${diseaseColors[disease]}; width: 12px; height: 12px; display: inline-block; margin-right: 5px; border-radius: 50%;"></i>
+                    ${disease}
+                </div>
+            `;
+        }
+        
+        div.innerHTML += '<h4 style="margin: 15px 0 10px 0;">Severity Levels</h4>';
+        div.innerHTML += '<i class="severity-high" style="width: 12px; height: 12px; display: inline-block; margin-right: 5px; border-radius: 50%;"></i> High (>1000)<br>';
+        div.innerHTML += '<i class="severity-medium" style="width: 12px; height: 12px; display: inline-block; margin-right: 5px; border-radius: 50%;"></i> Medium (500-1000)<br>';
+        div.innerHTML += '<i class="severity-low" style="width: 12px; height: 12px; display: inline-block; margin-right: 5px; border-radius: 50%;"></i> Low (<500)';
+        
+        return div;
+    };
+    legend.addTo(map);
+
+    // Initialize with all diseases
+    filterDisease();
+
+    // Close info panel when clicking outside
+    document.addEventListener('click', function(e) {
+        const panel = document.getElementById("infoPanel");
+        if (!panel.contains(e.target) && !e.target.closest('.leaflet-popup')) {
+            panel.classList.remove("active");
+        }
+    });
+</script>
+
+</body>
+</html>

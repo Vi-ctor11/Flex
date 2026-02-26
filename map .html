@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Afya Detect - Disease Surveillance System</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f9;
+        }
+
+        header {
+            background-color: #00695c;
+            color: white;
+            padding: 15px;
+            text-align: center;
+        }
+
+        #map {
+            height: 500px;
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        select {
+            padding: 10px;
+            width: 250px;
+            margin: 10px;
+        }
+
+        .dashboard {
+            background: #e0f2f1;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-box {
+            display: inline-block;
+            background: white;
+            padding: 15px;
+            margin: 10px;
+            border-radius: 8px;
+            width: 200px;
+            box-shadow: 0 0 5px gray;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>Afya Detect</h2>
+    <p>Kenya Disease Surveillance & Mapping System</p>
+</header>
+
+<div id="map"></div>
+
+<div class="controls">
+    <h3>Select Disease</h3>
+    <select id="diseaseSelect" onchange="filterDisease()">
+        <option value="">-- Select Disease --</option>
+        <option value="Malaria">Malaria</option>
+        <option value="Cholera">Cholera</option>
+        <option value="TB">Tuberculosis</option>
+        <option value="Dengue">Dengue</option>
+    </select>
+</div>
+
+<div class="dashboard">
+    <div class="stat-box">
+        <h4>Total Cases</h4>
+        <p id="totalCases">0</p>
+    </div>
+
+    <div class="stat-box">
+        <h4>Most Affected County</h4>
+        <p id="topCounty">-</p>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+    var map = L.map('map').setView([-0.0236, 37.9062], 6);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    // Sample structured data (Replace later with real dataset)
+    const diseaseData = [
+        { county: "Kisumu", disease: "Malaria", cases: 3400, lat: -0.0917, lng: 34.7680 },
+        { county: "Busia", disease: "Malaria", cases: 2800, lat: 0.4601, lng: 34.1115 },
+        { county: "Nairobi", disease: "TB", cases: 1200, lat: -1.2921, lng: 36.8219 },
+        { county: "Mombasa", disease: "Dengue", cases: 760, lat: -4.0435, lng: 39.6682 },
+        { county: "Turkana", disease: "Cholera", cases: 540, lat: 3.1167, lng: 35.6000 }
+    ];
+
+    let markers = [];
+
+    function filterDisease() {
+        let selected = document.getElementById("diseaseSelect").value;
+
+        // Clear old markers
+        markers.forEach(marker => map.removeLayer(marker));
+        markers = [];
+
+        let total = 0;
+        let highestCases = 0;
+        let topCounty = "-";
+
+        diseaseData.forEach(data => {
+            if (data.disease === selected) {
+                total += data.cases;
+
+                if (data.cases > highestCases) {
+                    highestCases = data.cases;
+                    topCounty = data.county;
+                }
+
+                let marker = L.circleMarker([data.lat, data.lng], {
+                    radius: 10,
+                    color: "red"
+                }).addTo(map);
+
+                marker.bindPopup(
+                    "<b>" + data.county + "</b><br>" +
+                    "Disease: " + data.disease + "<br>" +
+                    "Cases: " + data.cases
+                );
+
+                markers.push(marker);
+            }
+        });
+
+        document.getElementById("totalCases").innerText = total;
+        document.getElementById("topCounty").innerText = topCounty;
+    }
+</script>
+
+</body>
+</html>
